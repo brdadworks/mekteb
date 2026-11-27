@@ -21,7 +21,15 @@ export async function getNativeCompass(): Promise<NativeCompassPlugin> {
   if (!plugin) {
     // Lazy registration keeps the browser/iOS path independent of the Android bridge.
     const { registerPlugin } = await import("@capacitor/core");
-    plugin = registerPlugin<NativeCompassPlugin>("QiblaCompass");
+    const native = registerPlugin<NativeCompassPlugin>("QiblaCompass");
+    // Capacitor's proxy creates a method for every property, including `then`.
+    // Resolving it from an async function makes Promise adoption call a native
+    // `then()` method that does not exist, leaving initialization pending.
+    plugin = {
+      start: (options) => native.start(options),
+      stop: (options) => native.stop(options),
+      addListener: (event, listener) => native.addListener(event, listener),
+    };
   }
   return plugin;
 }
