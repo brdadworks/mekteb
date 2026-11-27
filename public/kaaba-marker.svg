@@ -1,0 +1,19 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="48"
+  height="48"
+  viewBox="0 0 48 48"
+  fill="none"
+>
+  <path d="M24 4 43 12v26l-19 7-19-7V12L24 4Z" fill="#242C29" />
+  <path d="m24 4 19 8-19 7-19-7 19-8Z" fill="#47534B" />
+  <path d="M24 19v26l19-7V12l-19 7Z" fill="#141F19" />
+  <path d="m5 17 19 7 19-7v5l-19 7-19-7v-5Z" fill="#C8A353" />
+  <path d="m24 24 19-7v5l-19 7v-5Z" fill="#E4C574" />
+  <path d="m29 31 7-2.5v10L29 41V31Z" fill="#BA8C37" />
+  <path
+    d="m11 28 3 1m3 1 3 1m9-1 3-1m5-2 3-1"
+    stroke="#D5B96D"
+    stroke-width="1.5"
+  />
+</svg>

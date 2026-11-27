@@ -1,0 +1,427 @@
+.qibla {
+  --qibla-green: #206653;
+  --qibla-ink: #203c33;
+  width: min(100%, 1100px);
+  margin: 0 auto;
+  padding: 28px 24px 24px;
+  color: var(--qibla-ink);
+}
+
+.qibla *,
+.qibla *::before,
+.qibla *::after {
+  box-sizing: border-box;
+}
+.qibla span {
+  color: inherit;
+}
+.qibla button {
+  font: inherit;
+  cursor: pointer;
+}
+.qibla button:focus-visible {
+  outline: 3px solid #ba8a32;
+  outline-offset: 3px;
+}
+.qibla button:disabled {
+  cursor: default;
+  opacity: 0.42;
+}
+.qibla-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.qibla-heading-icon {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+  border: 1px solid #e9dfc5;
+  border-radius: 21px;
+  background: #fbf7ed;
+}
+.qibla-heading-icon img {
+  width: 46px;
+  height: 46px;
+}
+.qibla .qibla-eyebrow {
+  margin: 0 0 5px;
+  color: #678276;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+.qibla-heading h1 {
+  margin: 0;
+  color: var(--qibla-ink);
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
+}
+.qibla-heading p:last-child {
+  margin: 6px 0 0;
+  color: #6a7f76;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.qibla-summary {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 22px 26px;
+  border: 1px solid #dfe9e2;
+  border-radius: 20px;
+  background: linear-gradient(110deg, #edf5ef, #f8faf5);
+}
+.qibla-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.qibla-stat > span {
+  color: #527061;
+  font-size: 12px;
+}
+.qibla-stat strong {
+  color: var(--qibla-green);
+  font-size: 31px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1.1;
+}
+.qibla-stat em {
+  font-size: 17px;
+  font-style: normal;
+  font-weight: 500;
+}
+.qibla-stat small {
+  color: #6e8276;
+  font-size: 11px;
+}
+.qibla-stat-distance {
+  margin-left: auto;
+  padding-left: 26px;
+  border-left: 1px solid #d8e4da;
+  min-width: 38%;
+}
+.qibla-location-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 13px 2px 17px;
+  color: #667d70;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.qibla-location-status p {
+  margin: 0;
+  flex: 1 1 240px;
+}
+.qibla-location-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.qibla-location-actions button {
+  padding: 5px 0;
+  color: var(--qibla-green);
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.qibla-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #31956d;
+}
+.qibla-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border: 2px solid #cddfd4;
+  border-top-color: var(--qibla-green);
+  border-radius: 50%;
+  animation: qibla-spin 1s linear infinite;
+}
+.qibla-settings-error {
+  color: #8a461e;
+  font-size: 12px;
+}
+.qibla-map-card {
+  overflow: hidden;
+  border: 1px solid #dce5df;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 30px #263f3208;
+}
+.qibla-views {
+  display: flex;
+  gap: 6px;
+  padding: 10px;
+  border-bottom: 1px solid #e4ebe5;
+}
+.qibla-views button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-height: 43px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: transparent;
+  color: #61766b;
+  font-size: 13px;
+  font-weight: 600;
+}
+.qibla-views button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--qibla-green);
+  box-shadow: 0 2px 5px #20665320;
+}
+.qibla-views button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.qibla-map-wrap {
+  position: relative;
+  height: 52vh;
+  height: clamp(340px, 52dvh, 560px);
+  background: #e8eee7;
+}
+.qibla-map {
+  width: 100%;
+  height: 100%;
+}
+.qibla-map-north {
+  position: absolute;
+  top: 13px;
+  left: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid #dce4dd;
+  border-radius: 10px;
+  background: #fffffff2;
+  color: var(--qibla-green);
+  font-size: 18px;
+  font-weight: 700;
+  pointer-events: none;
+  box-shadow: 0 2px 8px #203c3309;
+}
+.qibla-map-north span {
+  font-size: 11px;
+  font-weight: 600;
+}
+.qibla-map-message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 16px 20px;
+  border: 1px solid #dce5df;
+  border-radius: 14px;
+  background: #fffffff5;
+  color: var(--qibla-ink);
+  font-size: 13px;
+  text-align: center;
+  box-shadow: 0 4px 20px #203c3312;
+}
+.qibla-map-message p {
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+.qibla-map-error {
+  width: 330px;
+}
+.qibla-map-error button {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--qibla-green);
+  color: white;
+  font-size: 12px;
+}
+.qibla-map-legend {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 18px;
+  color: #61776a;
+  font-size: 11px;
+}
+.qibla-legend-line {
+  width: 23px;
+  height: 3px;
+  border-radius: 2px;
+  background: #19705b;
+}
+.qibla-legend-destination {
+  margin-left: auto;
+}
+.qibla-help {
+  margin: 14px 4px 0;
+  color: #718478;
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: center;
+}
+.qibla-kaaba-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 9px 14px 7px;
+  border: 2px solid #c8a353;
+  border-radius: 15px;
+  background: #fffdf6;
+  box-shadow: 0 4px 16px #3c322633;
+}
+.qibla-kaaba-marker::after {
+  position: absolute;
+  bottom: -9px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  transform: rotate(45deg);
+  border-bottom: 2px solid #c8a353;
+  border-right: 2px solid #c8a353;
+  background: #fffdf6;
+  content: "";
+}
+.qibla-kaaba-marker img {
+  width: 44px;
+  height: 44px;
+}
+.qibla-kaaba-marker span {
+  margin-top: 3px;
+  color: #554622;
+  font-size: 12px;
+  font-weight: 700;
+}
+.qibla-user-marker {
+  width: 20px;
+  height: 20px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #237cbb;
+  box-shadow: 0 0 0 7px #237cbb22, 0 2px 6px #17334633;
+}
+.qibla-user-marker span {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #fffffff2;
+  color: #1c567f;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 5px #203c3315;
+}
+.qibla .maplibregl-ctrl-attrib {
+  max-width: calc(100% - 12px);
+  color: #333;
+  font-size: 10px;
+}
+.qibla .maplibregl-ctrl-attrib a {
+  color: #333;
+}
+.qibla .maplibregl-ctrl-attrib-button {
+  cursor: pointer;
+}
+.qibla .maplibregl-ctrl-group {
+  border: 1px solid #dce4dd;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px #203c330c;
+}
+.qibla .maplibregl-ctrl-group button {
+  width: 36px;
+  height: 36px;
+}
+
+@keyframes qibla-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 540px) {
+  .qibla {
+    padding: 22px 14px 20px;
+  }
+  .qibla-heading {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .qibla-heading-icon {
+    width: 54px;
+    height: 58px;
+    border-radius: 17px;
+  }
+  .qibla-heading-icon img {
+    width: 40px;
+    height: 40px;
+  }
+  .qibla-heading h1 {
+    font-size: 23px;
+  }
+  .qibla-heading p:last-child {
+    font-size: 11px;
+  }
+  .qibla-summary {
+    gap: 14px;
+    padding: 19px 16px;
+    border-radius: 17px;
+  }
+  .qibla-stat strong {
+    font-size: 26px;
+  }
+  .qibla-stat > span {
+    font-size: 11px;
+  }
+  .qibla-stat small {
+    font-size: 9px;
+  }
+  .qibla-stat-distance {
+    padding-left: 15px;
+    min-width: auto;
+  }
+  .qibla-views {
+    gap: 4px;
+    padding: 8px;
+  }
+  .qibla-views button {
+    gap: 6px;
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+  .qibla-views button svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qibla-spinner {
+    animation: none;
+  }
+}

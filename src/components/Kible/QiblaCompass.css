@@ -1,0 +1,188 @@
+.qibla-live-compass {
+  margin-bottom: 16px;
+  padding: 20px 24px;
+  border: 1px solid #dce7df;
+  border-radius: 20px;
+  background: #fcfdf9;
+}
+.qibla-live-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.qibla-live-heading h2 {
+  margin: 0;
+  color: var(--qibla-ink);
+  font-size: 17px;
+  font-weight: 700;
+}
+.qibla-live-heading > span {
+  padding: 5px 9px;
+  border-radius: 7px;
+  color: #537567;
+  background: #edf3ec;
+  font-size: 10px;
+  font-weight: 600;
+}
+.qibla-live-body {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+}
+.qibla-dial {
+  display: block;
+  width: 100%;
+  max-width: 250px;
+  margin: 8px auto 0;
+  overflow: visible;
+}
+.qibla-dial-halo {
+  fill: #f1f6ed;
+}
+.qibla-dial-ring {
+  fill: #fffef9;
+  stroke: #d4e0d4;
+  stroke-width: 1;
+}
+.qibla-dial-tick {
+  stroke: #bacbbb;
+  stroke-width: 1.5;
+}
+.qibla-dial-cardinal {
+  fill: #698173;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-anchor: middle;
+}
+.qibla-dial-north {
+  fill: #275e4a;
+  font-weight: 700;
+}
+.qibla-dial-muted {
+  opacity: 0.45;
+}
+.qibla-facing-pointer {
+  fill: #237cbb;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.qibla-target-needle {
+  fill: #ba8c37;
+  fill-opacity: 0.85;
+}
+.qibla-target-badge {
+  fill: #fffaf0;
+  stroke: #c8a353;
+  stroke-width: 1.5;
+}
+.qibla-dial-center {
+  fill: #fffef9;
+  stroke: #e1e9de;
+  stroke-width: 1;
+}
+.qibla-dial-reading {
+  fill: #2e5d49;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.qibla-compass-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 20px;
+  color: #647c6d;
+  font-size: 11px;
+}
+.qibla-compass-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.qibla-compass-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.qibla-facing-key {
+  background: #237cbb;
+}
+.qibla-target-key {
+  background: #ba8c37;
+}
+.qibla-alignment-status h3 {
+  margin: 0;
+  color: #315b49;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.4px;
+}
+.qibla-guidance-detail {
+  margin: 8px 0 0;
+  color: #6b8072;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.qibla-compass-tip {
+  margin: 20px 0 0;
+  color: #7b897d;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.qibla-enable-compass {
+  margin-top: 14px;
+  padding: 12px 17px;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--qibla-green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.qibla-live-compass.is-aligned {
+  border-color: #80b595;
+  background: #f1f8ed;
+}
+.qibla-live-compass.is-aligned .qibla-alignment-status h3 {
+  color: #24723f;
+}
+.qibla-aligned-ring {
+  fill: none;
+  stroke: #4d9a65;
+  stroke-width: 2;
+}
+@media (max-width: 620px) {
+  .qibla-live-compass {
+    padding: 18px 16px 22px;
+  }
+  .qibla-live-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .qibla-dial {
+    max-width: 230px;
+    margin-top: 10px;
+  }
+  .qibla-live-guidance {
+    text-align: center;
+  }
+  .qibla-compass-legend {
+    justify-content: center;
+    margin: 10px 0 18px;
+  }
+  .qibla-alignment-status h3 {
+    font-size: 21px;
+  }
+  .qibla-guidance-detail {
+    font-size: 12px;
+  }
+  .qibla-compass-tip {
+    margin-top: 16px;
+    font-size: 10px;
+  }
+}
