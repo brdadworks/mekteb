@@ -1,21 +1,25 @@
-import { IonButton, IonContent, IonPage } from '@ionic/react';
+import { IonContent, IonPage } from '@ionic/react';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import HomeContainer from '../../components/HomeContainer';
 import './Home.css';
 import UpdatePopUp from '../../components/UpdatePopUp';
 import { useEffect } from 'react';
-import { getStorageData, notificationHandler, testNotificationEveryMinute, testSendNotification } from '../../../utils/functions';
+import { syncPrayerNotifications } from '../../../utils/prayerNotifications';
 
 const Home: React.FC = () => {
   useEffect(() => {
-    const getNotifications = async () => {
-      const notifications = await getStorageData("notifications");
-      if (notifications) {
-        console.log("notifications", notifications);
-        
-        notificationHandler(notifications);
-      }
-    }
-    getNotifications();
+    if (!Capacitor.isNativePlatform()) return;
+    const refresh = () => {
+      void syncPrayerNotifications().catch((error) => {
+        console.warn('Namaz vakti bildirimleri güncellenemedi:', error);
+      });
+    };
+    refresh();
+    const listener = App.addListener('resume', refresh);
+    return () => {
+      void listener.then((handle) => handle.remove()).catch(console.warn);
+    };
   }, []);
   return (
     <IonPage>

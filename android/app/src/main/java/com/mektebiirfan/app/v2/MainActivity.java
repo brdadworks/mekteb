@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(QiblaCompassPlugin.class);
+        registerPlugin(ExactAlarmPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

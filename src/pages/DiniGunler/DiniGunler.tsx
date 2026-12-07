@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  IonButton,
   IonContent,
   IonItem,
   IonList,
@@ -8,10 +9,12 @@ import {
   IonCol,
   IonRow,
   IonIcon,
-  useIonToast, // alttan çıkan bildirim
+  useIonToast,
 } from "@ionic/react";
 import { notifications, notificationsOutline } from "ionicons/icons";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { Capacitor } from "@capacitor/core";
+import { IOS_PENDING_LIMIT, updateLocalNotifications } from "../../../utils/localNotifications";
 import "./DiniGunler.css";
 import Header from "../../components/Header";
 import {
@@ -23,7 +26,6 @@ import {
   ozelGunler_2030,
 } from "../../../data/dini-gunler";
 
-// data item tipi: time ISO olmalı (örn: "2025-01-01T00:00:00")
 type Gun = {
   title: string;
   date: string;
@@ -31,46 +33,37 @@ type Gun = {
   time: string;
 };
 
+const dataByYear: Record<string, Gun[]> = {
+  "2025": ozelGunler_2025,
+  "2026": ozelGunler_2026,
+  "2027": ozelGunler_2027,
+  "2028": ozelGunler_2028,
+  "2029": ozelGunler_2029,
+  "2030": ozelGunler_2030,
+};
+const years = Object.keys(dataByYear);
+const makeId = (year: string, index: number) => Number(year) * 1000 + index;
+
 function DiniGunler() {
-  const [activeTab, setActiveTab] = useState("2025");
-  const [activeAlarmIds, setActiveAlarmIds] = useState<Set<number>>(new Set());
+  const platform = Capacitor.getPlatform();
+  const [activeTab, setActiveTab] = useState(() =>
+    years.find((year) => Number(year) >= new Date().getFullYear()) ?? years[years.length - 1]);
+  const [activeAlarmIds, setActiveAlarmIds] = useState(new Set<number>());
+  const [working, setWorking] = useState(false);
+  const updateInProgress = useRef(false);
   const [presentToast] = useIonToast();
 
-  const years = ["2025", "2026", "2027", "2028", "2029", "2030"];
-
-  const dataByYear: Record<string, Gun[]> = {
-    "2025": ozelGunler_2025 as Gun[],
-    "2026": ozelGunler_2026 as Gun[],
-    "2027": ozelGunler_2027 as Gun[],
-    "2028": ozelGunler_2028 as Gun[],
-    "2029": ozelGunler_2029 as Gun[],
-    "2030": ozelGunler_2030 as Gun[],
-  };
-
-  // izin, android kanal ve bekleyen bildirimleri oku
   useEffect(() => {
-    (async () => {
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm.display !== "granted") {
-        await LocalNotifications.requestPermissions();
+    if (platform === "web") return;
+    let active = true;
+    void LocalNotifications.getPending().then(({ notifications: pending }) => {
+      if (active && !updateInProgress.current) {
+        setActiveAlarmIds(new Set(pending.map(({ id }) => id)));
       }
-      try {
-        await LocalNotifications.createChannel({
-          id: "reminders",
-          name: "Hatırlatmalar",
-          importance: 4,
-          description: "Özel gün hatırlatmaları",
-        });
-      } catch {}
-      try {
-        const pending = await LocalNotifications.getPending();
-        const ids = new Set<number>(pending.notifications?.map((n) => n.id) || []);
-        setActiveAlarmIds(ids);
-      } catch {}
-    })();
-  }, []);
+    }).catch((error) => console.warn("Hatırlatmalar okunamadı:", error));
+    return () => { active = false; };
+  }, [platform]);
 
-  // toast helper (alttan)
   const showToast = (message: string, color: string = "dark") =>
     presentToast({
       message,
@@ -80,67 +73,70 @@ function DiniGunler() {
       animated: true,
     });
 
-  // satır için benzersiz id: yıl*1000 + index
-  const makeId = (year: string, idx: number) =>
-    (parseInt(year, 10) || 0) * 1000 + idx;
+  const toggleReminder = async (gun: Gun, id: number) => {
+    if (updateInProgress.current || platform === "web") return;
+    updateInProgress.current = true;
+    setWorking(true);
+    try {
+      const enabled = await updateLocalNotifications(async () => {
+        const { notifications: pending } = await LocalNotifications.getPending();
+        if (pending.some((notification) => notification.id === id)) {
+          await LocalNotifications.cancel({ notifications: [{ id }] });
+          return false;
+        }
 
-  // 1 gün önceye bildirim kur
-  const scheduleReminder = async (gun: Gun, id: number) => {
-    const eventDate = new Date(gun.time);
-    if (isNaN(eventDate.getTime())) {
-      showToast("Tarih okunamadı.", "danger");
-      return;
-    }
-    const triggerDate = new Date(eventDate.getTime() - 24 * 60 * 60 * 1000);
-    const now = new Date();
-    if (triggerDate <= now) {
-      // geçmişteyse 30 sn sonraya çekiyoruz
-      triggerDate.setTime(now.getTime() + 30 * 1000);
-    }
+        const at = new Date(gun.time);
+        if (Number.isNaN(at.getTime())) throw new Error("Tarih okunamadı.");
+        at.setDate(at.getDate() - 1);
+        if (at.getTime() <= Date.now()) throw new Error("Bu gün için hatırlatma zamanı geçti.");
 
-    await LocalNotifications.schedule({
-      notifications: [
-        {
+        const { display } = await LocalNotifications.checkPermissions();
+        if (display !== "granted" && (await LocalNotifications.requestPermissions()).display !== "granted") {
+          throw new Error("Bildirim izni verilmedi.");
+        }
+        if (platform === "ios" && pending.length >= IOS_PENDING_LIMIT) {
+          throw new Error("Cihazın bildirim sınırına ulaşıldı.");
+        }
+        if (platform === "android") {
+          await LocalNotifications.createChannel({
+            id: "reminders",
+            name: "Hatırlatmalar",
+            importance: 4,
+            description: "Özel gün hatırlatmaları",
+          });
+        }
+        if (at.getTime() <= Date.now()) throw new Error("Bu gün için hatırlatma zamanı geçti.");
+
+        await LocalNotifications.schedule({ notifications: [{
           id,
           title: gun.title,
           body: `${gun.date} (${gun.hicri}) için hatırlatma`,
-          schedule: { at: triggerDate },
-          channelId: "reminders",
-        },
-      ],
-    });
-
-    showToast("Hatırlatma aktif!", "success");
-  };
-
-  // iptal et
-  const cancelReminder = async (id: number) => {
-    await LocalNotifications.cancel({ notifications: [{ id }] });
-    showToast("Hatırlatma kapatıldı.", "medium");
-  };
-
-  // toggle
-  const toggleReminder = async (gun: Gun, year: string, idx: number) => {
-    const id = makeId(year, idx);
-    const isActive = activeAlarmIds.has(id);
-
-    if (isActive) {
-      await cancelReminder(id);
+          schedule: { at, allowWhileIdle: true },
+          ...(platform === "android" ? { channelId: "reminders" } : {}),
+          extra: { type: "religious-day" },
+        }] });
+        return true;
+      });
       setActiveAlarmIds((prev) => {
         const next = new Set(prev);
-        next.delete(id);
+        if (enabled) next.add(id);
+        else next.delete(id);
         return next;
       });
-    } else {
-      await scheduleReminder(gun, id);
-      setActiveAlarmIds((prev) => new Set(prev).add(id));
+      showToast(enabled ? "Hatırlatma kuruldu." : "Hatırlatma kapatıldı.", enabled ? "success" : "medium");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Hatırlatma güncellenemedi.", "danger");
+    } finally {
+      updateInProgress.current = false;
+      setWorking(false);
     }
   };
 
   return (
     <>
       <Header pageTitle={"Dini Günler"} />
-      <IonContent class="ion-padding bg-white bg-color-white">
+      <IonContent className="ion-padding bg-white bg-color-white">
+        {platform === "web" && <p>Hatırlatmalar mobil uygulamada kullanılabilir.</p>}
         <IonGrid>
           <IonRow>
             {years.map((y) => (
@@ -184,14 +180,22 @@ function DiniGunler() {
                   </span>
                 </IonLabel>
 
-                {/* Zil: aktifse dolu, değilse outline */}
-                <IonIcon
-                  slot="end"
-                  icon={isActive ? notifications : notificationsOutline}
-                  className={`dg-bell ${isActive ? "dg-bell--active" : ""}`}
-                  aria-label={isActive ? "Hatırlatma aktif" : "Hatırlatma kur"}
-                  onClick={() => toggleReminder(gun, activeTab, index)}
-                />
+                {platform !== "web" && (
+                  <IonButton
+                    slot="end"
+                    fill="clear"
+                    disabled={working}
+                    aria-label={isActive ? "Hatırlatmayı kapat" : "Hatırlatma kur"}
+                    aria-pressed={isActive}
+                    onClick={() => toggleReminder(gun, id)}
+                  >
+                    <IonIcon
+                      slot="icon-only"
+                      icon={isActive ? notifications : notificationsOutline}
+                      className={`dg-bell ${isActive ? "dg-bell--active" : ""}`}
+                    />
+                  </IonButton>
+                )}
               </IonItem>
             );
           })}
