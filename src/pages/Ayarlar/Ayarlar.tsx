@@ -12,6 +12,7 @@ import {
   IonBackButton,
   IonTitle,
   IonHeader,
+  IonNavLink,
   IonProgressBar,
 } from "@ionic/react";
 
@@ -40,6 +41,7 @@ import {
   SettingsProps,
 } from "../../../utils/types";
 import { get } from "cheerio/dist/commonjs/api/traversing";
+import BildirimAyarlari from "./BildirimAyarlari";
 
 function Ayarlar() {
   const [ulkeler, setUlkeler] = useState<CountryProps[]>([]);
@@ -330,6 +332,11 @@ function Ayarlar() {
         </IonToolbar>
       </IonHeader>
       <IonContent class="ion-padding bg-white bg-color-white">
+        <IonNavLink routerDirection="forward" component={() => <BildirimAyarlari />}>
+          <IonButton size="small" fill="outline" color="medium">
+            Bildirim ayarları
+          </IonButton>
+        </IonNavLink>
         <p className={"text-green-800"}>
           Konum bilgisini aşağıdan manuel olarak seçebilirsiniz. Uygulamanın
           doğru çalışması için konum bilgilerine izin vermeniz gerekmektedir.

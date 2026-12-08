@@ -5,8 +5,11 @@ import {
 } from "@capacitor/local-notifications";
 import { addStorageData, getPrayerTimes, getStorageData } from "./functions";
 import {
+  ALERT_PRESENTATION_VERSION,
   canScheduleExactAlarms,
+  ensureNotificationChannel,
   IOS_PENDING_LIMIT,
+  notificationPresentation,
   updateLocalNotifications,
 } from "./localNotifications";
 import type { SettingsProps } from "./types";
@@ -28,8 +31,6 @@ type Preference = {
 const PREFERENCES_KEY = "notifications";
 const CACHE_KEY = "prayerNotificationTimes";
 const PRAYER_TYPE = "prayer-time";
-const ANDROID_CHANNEL = "prayer-times-azan-v2";
-const SOUND = "azan.wav";
 
 type CachedTimes = { districtId: string; fetchedOn: string; data: unknown };
 
@@ -48,7 +49,7 @@ export function syncPrayerNotifications(preferences?: Preference[]) {
     const choices = preferences ?? await loadPrayerNotificationPreferences();
     const selected = choices.some(({ checked }) => checked);
     if (selected && (await LocalNotifications.checkPermissions()).display !== "granted") {
-      if (preferences) throw new Error("Bildirim izni verilmedi.");
+      if (preferences) throw new Error("Bildirim iznini Ayarlar → Bildirim ayarları bölümünden açın.");
       return;
     }
 
@@ -68,6 +69,7 @@ export function syncPrayerNotifications(preferences?: Preference[]) {
       if (slots <= 0) throw new Error("Cihazın bildirim sınırına ulaşıldı.");
 
       const plan = await loadPlan(String(districtId), choices);
+      const presentation = notificationPresentation("prayer", platform);
       desired = plan.filter(({ schedule }) => schedule.at.getTime() > Date.now())
         .slice(0, slots)
         .map((notification) => ({
@@ -77,8 +79,9 @@ export function syncPrayerNotifications(preferences?: Preference[]) {
             districtId: String(districtId),
             exact,
             at: notification.schedule.at.getTime(),
+            presentationVersion: ALERT_PRESENTATION_VERSION,
           },
-          ...(platform === "ios" ? { sound: SOUND } : { channelId: ANDROID_CHANNEL }),
+          ...presentation,
         }));
       if (desired.length === 0) throw new Error("Planlanabilecek namaz vakti bulunamadı.");
     }
@@ -90,11 +93,12 @@ export function syncPrayerNotifications(preferences?: Preference[]) {
       const old = previousById.get(notification.id)?.extra;
       const next = notification.extra;
       return old?.type !== PRAYER_TYPE || old.districtId !== next.districtId ||
-        old.exact !== next.exact || old.at !== next.at;
+        old.exact !== next.exact || old.at !== next.at ||
+        old.presentationVersion !== next.presentationVersion;
     });
 
     if (changes.length && platform === "android") {
-      await ensurePrayerChannel();
+      await ensureNotificationChannel("prayer");
     }
 
     const cancel = () => LocalNotifications.cancel({
@@ -113,27 +117,14 @@ export function syncPrayerNotifications(preferences?: Preference[]) {
 export async function sendPrayerTestNotification() {
   const platform = Capacitor.getPlatform();
   if (platform === "web") throw new Error("Bildirimler mobil uygulamada kullanılabilir.");
-  if (platform === "android") await ensurePrayerChannel();
+  await ensureNotificationChannel("prayer");
   await LocalNotifications.schedule({
     notifications: [{
       id: 2_000_000_000,
       title: "Test bildirimi",
       body: "Bu bir test bildirimidir.",
-      ...(platform === "ios" ? { sound: SOUND } : { channelId: ANDROID_CHANNEL }),
+      ...notificationPresentation("prayer", platform),
     }],
-  });
-}
-
-function ensurePrayerChannel() {
-  return LocalNotifications.createChannel({
-    id: ANDROID_CHANNEL,
-    name: "Namaz Vakitleri",
-    description: "Namaz vakti hatırlatmaları",
-    sound: SOUND,
-    importance: 4,
-    visibility: 1,
-    lights: true,
-    vibration: true,
   });
 }
 

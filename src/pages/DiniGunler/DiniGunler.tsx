@@ -14,35 +14,20 @@ import {
 import { notifications, notificationsOutline } from "ionicons/icons";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
-import { IOS_PENDING_LIMIT, updateLocalNotifications } from "../../../utils/localNotifications";
+import {
+  ensureNotificationChannel,
+  IOS_PENDING_LIMIT,
+  updateLocalNotifications,
+} from "../../../utils/localNotifications";
+import {
+  buildReligiousDayNotification,
+  religiousDayNotificationId,
+  religiousDaysByYear,
+} from "../../../utils/religiousDayNotifications";
 import "./DiniGunler.css";
 import Header from "../../components/Header";
-import {
-  ozelGunler_2025,
-  ozelGunler_2026,
-  ozelGunler_2027,
-  ozelGunler_2028,
-  ozelGunler_2029,
-  ozelGunler_2030,
-} from "../../../data/dini-gunler";
 
-type Gun = {
-  title: string;
-  date: string;
-  hicri: string;
-  time: string;
-};
-
-const dataByYear: Record<string, Gun[]> = {
-  "2025": ozelGunler_2025,
-  "2026": ozelGunler_2026,
-  "2027": ozelGunler_2027,
-  "2028": ozelGunler_2028,
-  "2029": ozelGunler_2029,
-  "2030": ozelGunler_2030,
-};
-const years = Object.keys(dataByYear);
-const makeId = (year: string, index: number) => Number(year) * 1000 + index;
+const years = Object.keys(religiousDaysByYear);
 
 function DiniGunler() {
   const platform = Capacitor.getPlatform();
@@ -73,7 +58,7 @@ function DiniGunler() {
       animated: true,
     });
 
-  const toggleReminder = async (gun: Gun, id: number) => {
+  const toggleReminder = async (gun: (typeof religiousDaysByYear)[string][number], id: number) => {
     if (updateInProgress.current || platform === "web") return;
     updateInProgress.current = true;
     setWorking(true);
@@ -85,36 +70,22 @@ function DiniGunler() {
           return false;
         }
 
-        const at = new Date(gun.time);
+        const notification = buildReligiousDayNotification(gun, id, platform);
+        const { at } = notification.schedule;
         if (Number.isNaN(at.getTime())) throw new Error("Tarih okunamadı.");
-        at.setDate(at.getDate() - 1);
         if (at.getTime() <= Date.now()) throw new Error("Bu gün için hatırlatma zamanı geçti.");
 
         const { display } = await LocalNotifications.checkPermissions();
-        if (display !== "granted" && (await LocalNotifications.requestPermissions()).display !== "granted") {
-          throw new Error("Bildirim izni verilmedi.");
+        if (display !== "granted") {
+          throw new Error("Bildirim iznini Ayarlar → Bildirim ayarları bölümünden açın.");
         }
         if (platform === "ios" && pending.length >= IOS_PENDING_LIMIT) {
           throw new Error("Cihazın bildirim sınırına ulaşıldı.");
         }
-        if (platform === "android") {
-          await LocalNotifications.createChannel({
-            id: "reminders",
-            name: "Hatırlatmalar",
-            importance: 4,
-            description: "Özel gün hatırlatmaları",
-          });
-        }
+        await ensureNotificationChannel("religiousDay");
         if (at.getTime() <= Date.now()) throw new Error("Bu gün için hatırlatma zamanı geçti.");
 
-        await LocalNotifications.schedule({ notifications: [{
-          id,
-          title: gun.title,
-          body: `${gun.date} (${gun.hicri}) için hatırlatma`,
-          schedule: { at, allowWhileIdle: true },
-          ...(platform === "android" ? { channelId: "reminders" } : {}),
-          extra: { type: "religious-day" },
-        }] });
+        await LocalNotifications.schedule({ notifications: [notification] });
         return true;
       });
       setActiveAlarmIds((prev) => {
@@ -154,8 +125,8 @@ function DiniGunler() {
         </IonGrid>
 
         <IonList lines="none">
-          {dataByYear[activeTab]?.map((gun, index) => {
-            const id = makeId(activeTab, index);
+          {religiousDaysByYear[activeTab]?.map((gun, index) => {
+            const id = religiousDayNotificationId(activeTab, index);
             const isActive = activeAlarmIds.has(id);
 
             return (

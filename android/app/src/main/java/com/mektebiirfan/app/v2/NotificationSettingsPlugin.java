@@ -12,8 +12,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-@CapacitorPlugin(name = "ExactAlarm")
-public class ExactAlarmPlugin extends Plugin {
+@CapacitorPlugin(name = "NotificationSettings")
+public class NotificationSettingsPlugin extends Plugin {
     @PluginMethod
     public void checkPermission(PluginCall call) {
         AlarmManager alarms = getContext().getSystemService(AlarmManager.class);
@@ -37,5 +37,29 @@ public class ExactAlarmPlugin extends Plugin {
             }
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void openChannelSettings(PluginCall call) {
+        String packageName = getContext().getPackageName();
+        Intent intent;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            String channelId = call.getString("channelId");
+            if (channelId == null || channelId.isEmpty()) {
+                call.reject("A notification channel is required");
+                return;
+            }
+            intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, channelId);
+        } else {
+            intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null));
+        }
+        try {
+            getActivity().startActivity(intent);
+            call.resolve();
+        } catch (ActivityNotFoundException | SecurityException error) {
+            call.reject("Notification settings could not be opened", error);
+        }
     }
 }

@@ -4,14 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addStorageData, getPrayerTimes, getStorageData } from "../../../utils/functions";
 import {
   loadPrayerNotificationPreferences,
+  sendPrayerTestNotification,
   syncPrayerNotifications,
 } from "../../../utils/prayerNotifications";
+import { openNotificationPresentationSettings } from "../../../utils/localNotifications";
 
 vi.mock("@capacitor/core", () => ({
   Capacitor: { getPlatform: vi.fn() },
   registerPlugin: vi.fn(() => ({
     checkPermission: vi.fn(),
     openSettings: vi.fn(),
+    openChannelSettings: vi.fn(),
   })),
 }));
 vi.mock("@capacitor/local-notifications", () => ({
@@ -29,7 +32,8 @@ vi.mock("../../../utils/functions", () => ({
   addStorageData: vi.fn(),
 }));
 
-const exact = vi.mocked(registerPlugin).mock.results[0].value;
+const registration = vi.mocked(registerPlugin).mock;
+const exact = registration.results[registration.calls.findIndex(([name]) => name === "NotificationSettings")].value;
 const rows = [
   { MiladiTarihUzunIso8601: "2026-12-07T00:00:00+03:00", Gunes: "08:08", Ogle: "13:01" },
   { MiladiTarihUzunIso8601: "2026-12-08T00:00:00+03:00", Gunes: "08:09", Ogle: "13:03" },
@@ -101,6 +105,32 @@ describe("namaz vakti bildirimleri", () => {
     await syncPrayerNotifications();
     expect(LocalNotifications.schedule).toHaveBeenCalledTimes(2);
     expect([...pending.keys()]).toEqual(firstIds);
+  });
+
+  it("updates existing schedules once and opens settings for the channel used by the test notification", async () => {
+    await syncPrayerNotifications();
+    const original = [...pending.values()].find((notification) => notification.extra?.type === "prayer-time")!;
+    const { presentationVersion, ...previousExtra } = original.extra;
+    pending.set(original.id, { ...original, extra: previousExtra });
+    vi.mocked(LocalNotifications.schedule).mockClear();
+
+    await syncPrayerNotifications();
+    await syncPrayerNotifications();
+
+    expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1);
+    expect(pending.get(original.id)?.extra.presentationVersion).toBe(presentationVersion);
+    await openNotificationPresentationSettings("prayer");
+    await sendPrayerTestNotification();
+    expect(exact.openChannelSettings).toHaveBeenCalledWith({ channelId: "prayer-times-azan-v2" });
+    expect(LocalNotifications.createChannel).toHaveBeenLastCalledWith(expect.objectContaining({
+      id: "prayer-times-azan-v2",
+      importance: 4,
+      vibration: true,
+      sound: "azan.wav",
+    }));
+    expect(LocalNotifications.schedule).toHaveBeenLastCalledWith({
+      notifications: [expect.objectContaining({ channelId: "prayer-times-azan-v2", sound: "azan.wav" })],
+    });
   });
 
   it("clears only prayer alarms when every selection is off, even without permission or location", async () => {
