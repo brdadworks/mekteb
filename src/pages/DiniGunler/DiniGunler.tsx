@@ -12,17 +12,14 @@ import {
   useIonToast,
 } from "@ionic/react";
 import { notifications, notificationsOutline } from "ionicons/icons";
-import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
 import {
-  ensureNotificationChannel,
-  IOS_PENDING_LIMIT,
-  updateLocalNotifications,
-} from "../../../utils/localNotifications";
-import {
-  buildReligiousDayNotification,
+  enableAllReligiousDayReminders,
+  getReligiousDayReminderStatus,
   religiousDayNotificationId,
   religiousDaysByYear,
+  toggleReligiousDayReminder,
+  type ReligiousDay,
 } from "../../../utils/religiousDayNotifications";
 import "./DiniGunler.css";
 import Header from "../../components/Header";
@@ -33,7 +30,10 @@ function DiniGunler() {
   const platform = Capacitor.getPlatform();
   const [activeTab, setActiveTab] = useState(() =>
     years.find((year) => Number(year) >= new Date().getFullYear()) ?? years[years.length - 1]);
-  const [activeAlarmIds, setActiveAlarmIds] = useState(new Set<number>());
+  const [reminders, setReminders] = useState({
+    scheduledIds: new Set<number>(),
+    queuedIds: new Set<number>(),
+  });
   const [working, setWorking] = useState(false);
   const updateInProgress = useRef(false);
   const [presentToast] = useIonToast();
@@ -41,9 +41,9 @@ function DiniGunler() {
   useEffect(() => {
     if (platform === "web") return;
     let active = true;
-    void LocalNotifications.getPending().then(({ notifications: pending }) => {
+    void getReligiousDayReminderStatus(platform).then((status) => {
       if (active && !updateInProgress.current) {
-        setActiveAlarmIds(new Set(pending.map(({ id }) => id)));
+        setReminders(status);
       }
     }).catch((error) => console.warn("Hatırlatmalar okunamadı:", error));
     return () => { active = false; };
@@ -58,43 +58,12 @@ function DiniGunler() {
       animated: true,
     });
 
-  const toggleReminder = async (gun: (typeof religiousDaysByYear)[string][number], id: number) => {
+  const runReminderAction = async (action: () => Promise<void>) => {
     if (updateInProgress.current || platform === "web") return;
     updateInProgress.current = true;
     setWorking(true);
     try {
-      const enabled = await updateLocalNotifications(async () => {
-        const { notifications: pending } = await LocalNotifications.getPending();
-        if (pending.some((notification) => notification.id === id)) {
-          await LocalNotifications.cancel({ notifications: [{ id }] });
-          return false;
-        }
-
-        const notification = buildReligiousDayNotification(gun, id, platform);
-        const { at } = notification.schedule;
-        if (Number.isNaN(at.getTime())) throw new Error("Tarih okunamadı.");
-        if (at.getTime() <= Date.now()) throw new Error("Bu gün için hatırlatma zamanı geçti.");
-
-        const { display } = await LocalNotifications.checkPermissions();
-        if (display !== "granted") {
-          throw new Error("Bildirim iznini Ayarlar → Bildirim ayarları bölümünden açın.");
-        }
-        if (platform === "ios" && pending.length >= IOS_PENDING_LIMIT) {
-          throw new Error("Cihazın bildirim sınırına ulaşıldı.");
-        }
-        await ensureNotificationChannel("religiousDay");
-        if (at.getTime() <= Date.now()) throw new Error("Bu gün için hatırlatma zamanı geçti.");
-
-        await LocalNotifications.schedule({ notifications: [notification] });
-        return true;
-      });
-      setActiveAlarmIds((prev) => {
-        const next = new Set(prev);
-        if (enabled) next.add(id);
-        else next.delete(id);
-        return next;
-      });
-      showToast(enabled ? "Hatırlatma kuruldu." : "Hatırlatma kapatıldı.", enabled ? "success" : "medium");
+      await action();
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Hatırlatma güncellenemedi.", "danger");
     } finally {
@@ -102,6 +71,26 @@ function DiniGunler() {
       setWorking(false);
     }
   };
+
+  const toggleReminder = (gun: ReligiousDay, id: number) => runReminderAction(async () => {
+    const enabled = await toggleReligiousDayReminder(gun, id, platform);
+    setReminders((current) => {
+      const scheduledIds = new Set(current.scheduledIds);
+      const queuedIds = new Set(current.queuedIds);
+      if (enabled) scheduledIds.add(id);
+      else scheduledIds.delete(id);
+      queuedIds.delete(id);
+      return { scheduledIds, queuedIds };
+    });
+    showToast(enabled ? "Hatırlatma kuruldu." : "Hatırlatma kapatıldı.", enabled ? "success" : "medium");
+  });
+
+  const enableAll = () => runReminderAction(async () => {
+    const status = await enableAllReligiousDayReminders(platform);
+    setReminders(status);
+    if (status.queuedIds.size) showToast("Dini gün hatırlatmaları plana alındı.");
+    else showToast("Tüm yılların yaklaşan dini gün hatırlatmaları aktif.", "success");
+  });
 
   return (
     <>
@@ -124,10 +113,23 @@ function DiniGunler() {
           </IonRow>
         </IonGrid>
 
+        {platform !== "web" && (
+          <IonButton size="small" fill="outline" disabled={working} onClick={enableAll}>
+            Tümünü aktif et
+          </IonButton>
+        )}
+        {reminders.queuedIds.size > 0 && (
+          <p className="text-sm">
+            {reminders.queuedIds.size} hatırlatma iOS bildirim sınırı nedeniyle sırada.
+            Uygulamayı açtıkça boşalan yerlere eklenecek.
+          </p>
+        )}
+
         <IonList lines="none">
           {religiousDaysByYear[activeTab]?.map((gun, index) => {
             const id = religiousDayNotificationId(activeTab, index);
-            const isActive = activeAlarmIds.has(id);
+            const isQueued = reminders.queuedIds.has(id);
+            const isActive = reminders.scheduledIds.has(id) || isQueued;
 
             return (
               <IonItem key={`${activeTab}-${index}`} className="mt-3 dg-ion-item">
@@ -148,6 +150,7 @@ function DiniGunler() {
                     {gun.date}
                     <hr style={{ background: "#166534", margin: "5px 0" }} />
                     {gun.hicri}
+                    {isQueued && <small className="block">Sırada</small>}
                   </span>
                 </IonLabel>
 

@@ -6,13 +6,13 @@ import './Home.css';
 import UpdatePopUp from '../../components/UpdatePopUp';
 import { useEffect } from 'react';
 import { syncPrayerNotifications } from '../../../utils/prayerNotifications';
-import { migrateReligiousDayNotifications } from '../../../utils/religiousDayNotifications';
+import { refreshReligiousDayNotifications } from '../../../utils/religiousDayNotifications';
 
 const Home: React.FC = () => {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const refresh = () => {
-      void migrateReligiousDayNotifications().catch((error) => {
+      void refreshReligiousDayNotifications().catch((error) => {
         console.warn('Dini gün bildirimleri güncellenemedi:', error);
       });
       void syncPrayerNotifications().catch((error) => {
