@@ -137,40 +137,6 @@ export const prayerTimesHandler = async (id: string) => {
   });
 };
 
-export function getNearestPrayerTime(data: any) {
-  function getPrayTimeName(value: any) {
-    return Object.keys(data).find((key) => data[key] === value);
-  }
-
-  let prayerTimes = [
-    data.Imsak,
-    data.Gunes,
-    data.Ogle,
-    data.Ikindi,
-    data.Aksam,
-    data.Yatsi,
-  ];
-  let time = getCurrentClock();
-  let nearestPrayerTime = "";
-  prayerTimes.sort();
-  console.log("prayerTimes:", prayerTimes);
-  for (let i = 0; i < prayerTimes.length; i++) {
-    if (time < prayerTimes[i]) {
-      nearestPrayerTime = prayerTimes[i];
-      break;
-    }
-  }
-  const prayTimeName = getPrayTimeName(nearestPrayerTime);
-  return { time: nearestPrayerTime, name: prayTimeName };
-}
-
-function getCurrentClock() {
-  const now = new Date();
-  const hours = now.getHours().toString().padStart(2, "0");
-  const minutes = now.getMinutes().toString().padStart(2, "0");
-  return `${hours}:${minutes}`;
-}
-
 function getFormattedClock() {
   const daysOfWeek = [
     "Pazar",

@@ -12,16 +12,8 @@ import {
   notificationPresentation,
   updateLocalNotifications,
 } from "./localNotifications";
+import { localDay, PRAYERS, prayerClock, prayerDay, prayerOffset, prayerRows } from "./prayerTimes";
 import type { SettingsProps } from "./types";
-
-const PRAYERS = [
-  { title: "İmsak", keys: ["imsak", "fajr"] },
-  { title: "Güneş", keys: ["gunes", "sunrise"] },
-  { title: "Öğle", keys: ["ogle", "dhuhr", "zuhr"] },
-  { title: "İkindi", keys: ["ikindi", "asr"] },
-  { title: "Akşam", keys: ["aksam", "maghrib"] },
-  { title: "Yatsı", keys: ["yatsi", "isha"] },
-] as const;
 
 type Preference = {
   title: (typeof PRAYERS)[number]["title"];
@@ -196,54 +188,6 @@ function planPrayers(raw: unknown, choices: Preference[], now: Date, undatedDay?
     });
   }
   return [...dates.values()].sort((a, b) => a.schedule.at.getTime() - b.schedule.at.getTime());
-}
-
-function alarmRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function prayerRows(raw: unknown, undatedDay?: string): Record<string, unknown>[] {
-  const rows = alarmRecord(raw) ? raw.prayerTimes ?? raw.data : raw;
-  if (!Array.isArray(rows)) return [];
-  if (rows.length >= PRAYERS.length && rows.slice(0, PRAYERS.length).every((row) => typeof row === "string")) {
-    return [{
-      MiladiTarihUzunIso8601: undatedDay,
-      ...Object.fromEntries(PRAYERS.map(({ keys }, index) => [keys[0], rows[index]])),
-    }];
-  }
-  return rows.filter(alarmRecord);
-}
-
-function prayerDay(row: Record<string, unknown>) {
-  const iso = [row.MiladiTarihUzunIso8601, row.MiladiTarihKisaIso8601]
-    .map((value) => String(value ?? "").match(/^\d{4}-\d{2}-\d{2}(?=T|$)/)?.[0])
-    .find(Boolean);
-  const local = String(row.MiladiTarihKisa ?? "").match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-  const day = iso ?? (local && `${local[3]}-${local[2].padStart(2, "0")}-${local[1].padStart(2, "0")}`);
-  if (!day) return null;
-  const parsed = new Date(`${day}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day) ? day : null;
-}
-
-function prayerOffset(row: Record<string, unknown>) {
-  const hours = Number(row.GreenwichOrtalamaZamani);
-  if (row.GreenwichOrtalamaZamani != null && row.GreenwichOrtalamaZamani !== "" &&
-      Number.isFinite(hours) && Math.abs(hours) <= 14) {
-    const minutes = Math.round(Math.abs(hours) * 60);
-    return `${hours < 0 ? "-" : "+"}${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-  }
-  return [row.MiladiTarihUzunIso8601, row.MiladiTarihKisaIso8601]
-    .map((value) => String(value ?? "").match(/(Z|[+-]\d{2}:\d{2})$/)?.[0])
-    .find(Boolean) ?? "";
-}
-
-function prayerClock(value: unknown) {
-  const parts = String(value ?? "").trim().match(/^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?$/);
-  return parts && Number(parts[1]) < 24 ? `${parts[1].padStart(2, "0")}:${parts[2]}` : null;
-}
-
-function localDay(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function normalizeKey(key: string) {

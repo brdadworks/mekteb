@@ -15,80 +15,54 @@ import Ayarlar from "../pages/Ayarlar/Ayarlar";
 import Imsakiye from "../pages/Imsakiye/Imsakiye";
 import Kible from "../pages/Kible/Kible";
 import { useEffect, useRef, useState } from "react";
-import { Storage } from "@ionic/storage";
-import {
-  getNearestPrayerTime,
-  getPrayerTimes,
-  prayerTimesHandler,
-} from "../../utils/functions";
-
-import {
-  SettingsProps,
-  PrayerTimesProps,
-  ContainerProps,
-} from "../../utils/types";
+import { getPrayerTimes, getStorageData } from "../../utils/functions";
+import { localDay, readPrayerTimetable } from "../../utils/prayerTimes";
+import type { SettingsProps, ContainerProps } from "../../utils/types";
 import Kitaplar from "../pages/Kitaplarr/Kitaplar/Kitaplar";
 import { all_books } from "../../data/books";
 
 const HomeContainer: React.FC<ContainerProps> = () => {
-  const [prayerTimes, setPrayerTimes] = useState<PrayerTimesProps>();
-  const [nearestPrayerTime, setNearestPrayerTime] = useState<any>();
+  const [timetable, setTimetable] = useState<ReturnType<typeof readPrayerTimetable>>();
   const [settings, setSettings] = useState<SettingsProps>();
-  const [countdown, setCountdown] = useState<string>("");
-  const formattedClock = getFormattedClock();
-  const settingsRef = useRef<any>(null);
+  const [now, setNow] = useState(() => new Date());
+  const settingsRef = useRef<HTMLIonNavLinkElement>(null);
+  const districtId = settings?.district?.IlceID;
+  const today = localDay(now);
+  const prayerTimes = timetable?.days.get(today);
+  const nextPrayer = timetable?.times.find(({ at }) => at > now.getTime());
+  const hasUpcomingPrayer = nextPrayer !== undefined;
 
   useEffect(() => {
-    const store = new Storage();
-    (async () => {
-      await store.create();
-      const getSettings = await store.get("settings");
-      setSettings(getSettings);
-
-      if (getSettings?.district?.IlceID) {
-        const response = await getPrayerTimes(getSettings.district.IlceID);
-        const today = new Date().toISOString().split("T")[0];
-
-        const todayPrayer = response?.data?.find((item: any) =>
-          item.MiladiTarihUzunIso8601?.startsWith(today)
-        );
-
-        if (todayPrayer) {
-          setPrayerTimes(todayPrayer);
-          setNearestPrayerTime(getNearestPrayerTime(todayPrayer));
-        }
-      } else {
-        settingsRef.current.click(); // Ayarlar sayfasına yönlendir
-      }
-    })();
+    let active = true;
+    void getStorageData("settings").then((stored: SettingsProps | null) => {
+      if (!active) return;
+      if (stored?.district?.IlceID) setSettings(stored);
+      else settingsRef.current?.click();
+    }).catch((error) => console.warn("Ayarlar okunamadı:", error));
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      if (nearestPrayerTime?.time) {
-        const now = new Date();
-        const nextPrayerTime = new Date();
-        const [hours, minutes] = nearestPrayerTime.time.split(":").map(Number);
-        nextPrayerTime.setHours(hours, minutes, 0, 0);
+    const tick = () => setNow(new Date());
+    const interval = setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
 
-        const timeDiff = nextPrayerTime.getTime() - now.getTime();
-        if (timeDiff > 0) {
-          const hoursLeft = Math.floor(
-            (timeDiff % (1000 * 3600 * 24)) / (1000 * 3600)
-          );
-          const minutesLeft = Math.floor(
-            (timeDiff % (1000 * 3600)) / (1000 * 60)
-          );
-          const secondsLeft = Math.floor((timeDiff % (1000 * 60)) / 1000);
-          setCountdown(`${hoursLeft}s ${minutesLeft}d ${secondsLeft}s`);
-        } else {
-          setCountdown("Namaz vakti geldi!");
-        }
-      }
-    }, 1000);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
 
-    return () => clearInterval(interval);
-  }, [nearestPrayerTime]);
+  useEffect(() => {
+    if (!districtId || hasUpcomingPrayer) return;
+    let active = true;
+    void getPrayerTimes(districtId).then(({ status, data }) => {
+      if (!active || status !== 200) return;
+      const updated = readPrayerTimetable(data);
+      if (updated.days.size) setTimetable(updated);
+    }).catch((error) => console.warn("Namaz vakitleri alınamadı:", error));
+    return () => { active = false; };
+  }, [districtId, today, hasUpcomingPrayer]);
 
   return (
     <>
@@ -116,26 +90,26 @@ const HomeContainer: React.FC<ContainerProps> = () => {
             </span>
           </IonCol>
           <IonCol>
-            {nearestPrayerTime?.time ? (
+            {nextPrayer ? (
               <>
                 <span className={"font-medium text-[1rem] text-center"}>
                   Sonraki Vakit:
                 </span>
-                <span>{nearestPrayerTime.name}</span>
+                <span>{nextPrayer.name}</span>
                 <span className={"text-3xl font-medium "}>
-                  {nearestPrayerTime.time}
+                  {nextPrayer.time}
                 </span>
                 <span className={"opacity-95"}>
-                  <LiveClock />
+                  <LiveClock time={now} />
                 </span>
                 <span className={"font-medium text-[1rem] text-center mt-5"}>
                   Vaktin Çıkmasına:
                 </span>
-                <span className={"font-medium"}>{countdown}</span>
+                <span className={"font-medium"}>{formatCountdown(nextPrayer.at - now.getTime())}</span>
               </>
             ) : (
               <span className={"opacity-95 text-xl"}>
-                <LiveClock />
+                <LiveClock time={now} />
               </span>
             )}
           </IonCol>
@@ -151,7 +125,7 @@ const HomeContainer: React.FC<ContainerProps> = () => {
         </IonRow>
         <IonRow>
           <IonCol>
-            <span className={"font-semibold text-sm"}>{formattedClock}</span>
+            <span className={"font-semibold text-sm"}>{getFormattedClock(now)}</span>
           </IonCol>
           <IonCol>
             <span className={"font-semibold text-sm"}>
@@ -436,7 +410,12 @@ const HomeContainer: React.FC<ContainerProps> = () => {
   );
 };
 
-function getFormattedClock() {
+function formatCountdown(remainingMs: number) {
+  const seconds = Math.ceil(remainingMs / 1000);
+  return `${Math.floor(seconds / 3600)}s ${Math.floor(seconds / 60) % 60}d ${seconds % 60}s`;
+}
+
+function getFormattedClock(now: Date) {
   const daysOfWeek = [
     "Pazar",
     "Pazartesi",
@@ -460,8 +439,6 @@ function getFormattedClock() {
     "Kasım",
     "Aralık",
   ];
-
-  const now = new Date();
 
   const day = now.getDate();
   const month = months[now.getMonth()];
